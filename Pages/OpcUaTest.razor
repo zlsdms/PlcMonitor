@@ -1,0 +1,236 @@
+﻿<h3>OpcUaTest</h3>
+
+@page "/opcuatest"
+@layout MainLayout
+@using PlcMonitor.Models
+@using PlcMonitor.Services
+@inject IPlcManager PlcManager
+@implements IDisposable
+
+<div class="container mt-4">
+    <h3>OPC UA连接测试</h3>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>PLC设备状态</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        @foreach (var device in devices)
+                        {
+                            <div class="col-md-4 mb-3">
+                                <div class="card @(device.IsConnected ? "border-success" : "border-danger")">
+                                    <div class="card-body">
+                                        <h5 class="card-title">
+                                            @device.Name
+                                            <span class="badge @(device.IsConnected ? "bg-success" : "bg-danger") float-end">
+                                                @(device.IsConnected ? "已连接" : "未连接")
+                                            </span>
+                                        </h5>
+                                        <p class="card-text">
+                                            <small class="text-muted">@device.EndpointUrl</small><br />
+                                            最后更新: @device.LastUpdate.ToString("HH:mm:ss")
+                                        </p>
+                                        <div class="btn-group w-100">
+                                            @if (device.IsConnected)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DisconnectDevice(device.MachineNumber)">
+                                                    断开
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => ReadDeviceData(device.MachineNumber)">
+                                                    读取数据
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-outline-success" @onclick="() => ConnectDevice(device.MachineNumber)">
+                                                    连接
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>数据采集控制</h5>
+                </div>
+                <div class="card-body">
+                    <p>
+                        数据采集状态:
+                        <span class="badge @(isCollecting ? "bg-success" : "bg-warning")">
+                            @(isCollecting ? "正在采集" : "已停止")
+                        </span>
+                    </p>
+                    <p>采集间隔: 1分钟</p>
+
+                    <div class="btn-group">
+                        @if (isCollecting)
+                        {
+                            <button class="btn btn-danger" @onclick="StopCollection">
+                                <i class="bi bi-stop-fill"></i> 停止采集
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-success" @onclick="StartCollection">
+                                <i class="bi bi-play-fill"></i> 开始采集
+                            </button>
+                        }
+                        <button class="btn btn-info" @onclick="ReadAllData">
+                            <i class="bi bi-arrow-clockwise"></i> 立即读取
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>实时数据</h5>
+                    <small>最后更新: @lastUpdateTime</small>
+                </div>
+                <div class="card-body">
+                    @if (currentData.Any())
+                    {
+                        <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>设备</th>
+                                        <th>标签</th>
+                                        <th>值</th>
+                                        <th>时间</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in currentData.Take(20))
+                                    {
+                                        <tr>
+                                            <td>@item.MachineNumber</td>
+                                            <td>@item.TagName</td>
+                                            <td>
+                                                <span class="badge @(item.HasAlert ? "bg-danger" : "bg-success")">
+                                                    @item.DisplayValue
+                                                </span>
+                                            </td>
+                                            <td>@item.Timestamp.ToString("HH:mm:ss")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-muted">显示 @(Math.Min(currentData.Count, 20)) 条数据，共 @currentData.Count 条</p>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info">
+                            暂无数据，请先连接PLC并开始采集
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<PlcDevice> devices = new();
+    private List<TagValue> currentData = new();
+    private bool isCollecting = false;
+    private string lastUpdateTime = "";
+    private Timer? _refreshTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDevices();
+
+        // 每5秒刷新一次设备状态和数据
+        _refreshTimer = new Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                await LoadDevices();
+                if (isCollecting)
+                {
+                    await CheckData();
+                }
+                StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task LoadDevices()
+    {
+        devices = await PlcManager.GetDevicesAsync();
+        isCollecting = PlcManager.IsCollecting;
+    }
+
+    private async Task ConnectDevice(string machineNumber)
+    {
+        await PlcManager.ConnectDeviceAsync(machineNumber);
+        await LoadDevices();
+    }
+
+    private async Task DisconnectDevice(string machineNumber)
+    {
+        await PlcManager.DisconnectDeviceAsync(machineNumber);
+        await LoadDevices();
+    }
+
+    private async Task ReadDeviceData(string machineNumber)
+    {
+        var data = await PlcManager.ReadDeviceDataAsync(machineNumber);
+        if (data.Any())
+        {
+            currentData = data;
+            lastUpdateTime = DateTime.Now.ToString("HH:mm:ss");
+        }
+    }
+
+    private async Task ReadAllData()
+    {
+        var allData = await PlcManager.GetLatestDataAllAsync();
+        currentData = allData;
+        lastUpdateTime = DateTime.Now.ToString("HH:mm:ss");
+    }
+
+    private async Task CheckData()
+    {
+        var allData = await PlcManager.GetLatestDataAllAsync();
+        if (allData.Any())
+        {
+            currentData = allData;
+            lastUpdateTime = DateTime.Now.ToString("HH:mm:ss");
+        }
+    }
+
+    private async Task StartCollection()
+    {
+        await PlcManager.StartDataCollectionAsync();
+        isCollecting = true;
+    }
+
+    private async Task StopCollection()
+    {
+        await PlcManager.StopDataCollectionAsync();
+        isCollecting = false;
+    }
+
+    public void Dispose()
+    {
+        _refreshTimer?.Dispose();
+    }
+}

@@ -1,0 +1,125 @@
+﻿@page "/"
+@layout MainLayout
+
+<PageTitle>PLC监控系统</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h1 class="card-title">
+                        <i class="bi bi-cpu"></i> PLC监控系统
+                    </h1>
+                    <p class="card-text">实时监控3台PLC设备，每分钟自动记录数据到CSV文件</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h5><i class="bi bi-plug" style="color: #3498db; font-size: 2rem;"></i></h5>
+                    <h6>OPC UA连接测试</h6>
+                    <p>测试PLC连接和数据读取</p>
+                    <a href="/opcuatest" class="btn btn-outline-primary w-100">进入测试</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h5><i class="bi bi-file-earmark-text" style="color: #2ecc71; font-size: 2rem;"></i></h5>
+                    <h6>CSV数据记录</h6>
+                    <p>测试数据记录功能</p>
+                    <a href="/csv-test" class="btn btn-outline-success w-100">进入测试</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h5><i class="bi bi-speedometer2" style="color: #e74c3c; font-size: 2rem;"></i></h5>
+                    <h6>实时监控</h6>
+                    <p>查看实时数据（开发中）</p>
+                    <button class="btn btn-outline-secondary w-100" disabled>即将推出</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h5><i class="bi bi-bar-chart" style="color: #f39c12; font-size: 2rem;"></i></h5>
+                    <h6>计数器示例</h6>
+                    <p>Blazor基础功能示例</p>
+                    <a href="/counter" class="btn btn-outline-warning w-100">查看示例</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-info-circle"></i> 系统状态</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <td><strong>应用名称：</strong></td>
+                            <td>PLC监控系统</td>
+                        </tr>
+                        <tr>
+                            <td><strong>数据存储路径：</strong></td>
+                            <td><code>@_dataPath</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>系统时间：</strong></td>
+                            <td>@DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td><strong>应用程序：</strong></td>
+                            <td>Blazor Server (.NET 8)</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-lightning-charge"></i> 快速操作</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="/opcuatest" class="btn btn-primary">
+                            <i class="bi bi-plug"></i> OPC UA连接测试
+                        </a>
+                        <a href="/csv-test" class="btn btn-success">
+                            <i class="bi bi-file-earmark-text"></i> CSV数据测试
+                        </a>
+                        <a href="/counter" class="btn btn-info">
+                            <i class="bi bi-plus-circle"></i> 计数器示例
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _dataPath = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _dataPath = Path.Combine(Directory.GetCurrentDirectory(), "DataLogs");
+    }
+}
